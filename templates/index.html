@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - RT Manager{% endblock %}
+
+{% block content %}
+<h2 class="mb-4"><i class="bi bi-speedometer2"></i> Dashboard RT</h2>
+
+<div class="row mb-4" id="statsContainer">
+    <div class="col-md-3 mb-3">
+        <div class="card card-stats">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="text-muted mb-2">Total Warga</h6>
+                        <h2 class="mb-0" id="totalWarga">-</h2>
+                    </div>
+                    <div class="bg-primary bg-opacity-10 p-3 rounded">
+                        <i class="bi bi-people-fill fs-1 text-primary"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="card card-stats">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="text-muted mb-2">Target Iuran Bulan Ini</h6>
+                        <h2 class="mb-0" id="targetIuran">-</h2>
+                    </div>
+                    <div class="bg-info bg-opacity-10 p-3 rounded">
+                        <i class="bi bi-cash-stack fs-1 text-info"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="card card-stats">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="text-muted mb-2">Sudah Bayar</h6>
+                        <h2 class="mb-0" id="sudahBayar">-</h2>
+                    </div>
+                    <div class="bg-success bg-opacity-10 p-3 rounded">
+                        <i class="bi bi-check-circle-fill fs-1 text-success"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="card card-stats">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="text-muted mb-2">Belum Bayar</h6>
+                        <h2 class="mb-0" id="belumBayar">-</h2>
+                    </div>
+                    <div class="bg-danger bg-opacity-10 p-3 rounded">
+                        <i class="bi bi-x-circle-fill fs-1 text-danger"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="bi bi-person-video3"></i> 10 Warga Terbaru</h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Nama</th>
+                                <th>RT</th>
+                                <th>No HP</th>
+                            </tr>
+                        </thead>
+                        <tbody id="latestWarga">
+                            <tr><td colspan="3" class="text-center">Memuat...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="bi bi-graph-up"></i> Grafik Iuran Bulan Ini</h5>
+            </div>
+            <div class="card-body">
+                <canvas id="iuranChart" height="200"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+async function loadDashboard() {
+    const currentDate = new Date();
+    const bulan = currentDate.getMonth() + 1;
+    const tahun = currentDate.getFullYear();
+    
+    // Load rekap data
+    const response = await fetch(apiUrl(`/api/laporan/rekap?bulan=${bulan}&tahun=${tahun}`));
+    const data = await response.json();
+    
+    document.getElementById('totalWarga').innerText = data.total_warga;
+    document.getElementById('targetIuran').innerText = data.total_iuran;
+    document.getElementById('sudahBayar').innerText = data.lunas;
+    document.getElementById('belumBayar').innerText = data.belum_bayar;
+    
+    // Load 10 warga terbaru
+    const wargaResponse = await fetch(apiUrl('/api/warga'));
+    const wargaData = await wargaResponse.json();
+    const latestWarga = wargaData.slice(0, 10);
+    
+    const tbody = document.getElementById('latestWarga');
+    if (latestWarga.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="3" class="text-center">Belum ada data</td></tr>';
+    } else {
+        tbody.innerHTML = latestWarga.map(w => `
+            <tr>
+                <td>${w.nama_lengkap}</td>
+                <td>RT ${w.no_rt || '-'}</td>
+                <td>${w.no_hp || '-'}</td>
+            </tr>
+        `).join('');
+    }
+    
+    // Create chart
+    const ctx = document.getElementById('iuranChart').getContext('2d');
+    new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+            labels: ['Sudah Bayar', 'Belum Bayar'],
+            datasets: [{
+                data: [data.lunas, data.belum_bayar],
+                backgroundColor: ['#28a745', '#dc3545'],
+                borderWidth: 0
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: true,
+            plugins: {
+                legend: {
+                    position: 'bottom'
+                }
+            }
+        }
+    });
+}
+
+loadDashboard();
+</script>
+{% endblock %}

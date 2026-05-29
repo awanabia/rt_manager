@@ -1,0 +1,27 @@
+{% extends 'base.html' %}
+
+{% block title %}Pengaturan Logo{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header">
+        <h4 class="mb-0">Pengaturan Logo Login</h4>
+    </div>
+    <div class="card-body">
+        {% if logo_url %}
+        <div class="text-center mb-4">
+            <img src="{{ logo_url }}" alt="Logo Login" class="img-fluid rounded" style="max-height: 200px;">
+        </div>
+        {% else %}
+        <div class="alert alert-info">Belum ada logo yang diunggah. Unggah logo untuk ditampilkan di halaman login.</div>
+        {% endif %}
+        <form method="POST" enctype="multipart/form-data">
+            <div class="mb-3">
+                <label class="form-label">Unggah logo baru</label>
+                <input type="file" name="logo" class="form-control" accept="image/png,image/jpeg,image/jpg,image/gif,image/webp" required>
+            </div>
+            <button type="submit" class="btn btn-primary">Simpan Logo</button>
+        </form>
+    </div>
+</div>
+{% endblock %}

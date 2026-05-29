@@ -1,0 +1,481 @@
+{% extends "base.html" %}
+
+{% block title %}Data Warga - RT Manager{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2><i class="bi bi-person-badge"></i> Data Warga</h2>
+    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#wargaModal" onclick="resetForm()">
+        <i class="bi bi-plus-circle"></i> Tambah Warga
+    </button>
+</div>
+
+<div class="card mb-4">
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-6">
+                <input type="text" class="form-control" id="searchInput" placeholder="Cari nama, NIK, atau RT...">
+            </div>
+            <div class="col-md-6">
+                <button class="btn btn-outline-secondary" onclick="exportToExcel()">
+                    <i class="bi bi-file-excel"></i> Export Excel
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover" id="wargaTable">
+                <thead class="table-light">
+                    <tr>
+                        <th>No</th>
+                        <th>NIK</th>
+                        <th>Nama Lengkap</th>
+                        <th>No KK</th>
+                        <th>Status</th>
+                        <th>RT</th>
+                        <th>RW</th>
+                        <th>No HP</th>
+                        <th>Aksi</th>
+                    </tr>
+                </thead>
+                <tbody id="wargaList">
+                    <tr><td colspan="9" class="text-center">Memuat data...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Tambah/Edit Warga -->
+<div class="modal fade" id="wargaModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalTitle">Tambah Warga</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="wargaForm">
+                    <input type="hidden" id="wargaId">
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">NIK *</label>
+                            <input type="text" class="form-control" id="nik" required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Nama Lengkap *</label>
+                            <input type="text" class="form-control" id="nama_lengkap" required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">No KK</label>
+                            <input type="text" class="form-control" id="no_kk">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Tempat Lahir</label>
+                            <input type="text" class="form-control" id="tempat_lahir">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Tanggal Lahir</label>
+                            <input type="date" class="form-control" id="tanggal_lahir">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Jenis Kelamin</label>
+                            <select class="form-select" id="jenis_kelamin">
+                                <option value="">Pilih</option>
+                                <option value="Laki-laki">Laki-laki</option>
+                                <option value="Perempuan">Perempuan</option>
+                            </select>
+                        </div>
+                        <div class="col-md-12 mb-3">
+                            <label class="form-label">Alamat</label>
+                            <textarea class="form-control" id="alamat" rows="2"></textarea>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">RT</label>
+                            <input type="text" class="form-control" id="no_rt">
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">RW</label>
+                            <input type="text" class="form-control" id="no_rw">
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">No HP</label>
+                            <input type="text" class="form-control" id="no_hp">
+                        </div>
+                        <div class="col-md-12 mb-3">
+                            <label class="form-label">Status Keluarga</label>
+                            <select class="form-select" id="status_keluarga">
+                                <option value="">Pilih</option>
+                                <option value="Kepala Keluarga">Kepala Keluarga</option>
+                                <option value="Istri">Istri</option>
+                                <option value="Anak">Anak</option>
+                                <option value="Lainnya">Lainnya</option>
+                            </select>
+                        </div>
+                        <div class="col-md-12 mb-3">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <div>
+                                    <label class="form-label mb-0">Anggota Keluarga</label>
+                                    <div class="form-text">Tambah istri/anak dalam satu keluarga dengan No KK yang sama.</div>
+                                </div>
+                                <button type="button" class="btn btn-sm btn-outline-primary" onclick="addFamilyMemberRow()">
+                                    <i class="bi bi-person-plus"></i> Tambah Anggota Keluarga
+                                </button>
+                            </div>
+                            <div id="membersContainer"></div>
+                        </div>
+                        <div class="col-md-12 mb-3" id="existingMembersSection" style="display: none;">
+                            <label class="form-label">Anggota Keluarga Terdaftar</label>
+                            <div id="existingMembersContainer"></div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+                <button type="button" class="btn btn-primary" onclick="saveWarga()">Simpan</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Detail Warga -->
+<div class="modal fade" id="detailModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Detail Warga</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row mb-3">
+                    <div class="col-md-6"><strong>Nama:</strong> <span id="detailNama"></span></div>
+                    <div class="col-md-6"><strong>NIK:</strong> <span id="detailNIK"></span></div>
+                </div>
+                <div class="row mb-3">
+                    <div class="col-md-4"><strong>No KK:</strong> <span id="detailNoKK"></span></div>
+                    <div class="col-md-4"><strong>Status:</strong> <span id="detailStatus"></span></div>
+                    <div class="col-md-4"><strong>Jenis Kelamin:</strong> <span id="detailJenisKelamin"></span></div>
+                </div>
+                <div class="row mb-3">
+                    <div class="col-md-4"><strong>Tempat Lahir:</strong> <span id="detailTempatLahir"></span></div>
+                    <div class="col-md-4"><strong>Tanggal Lahir:</strong> <span id="detailTanggalLahir"></span></div>
+                    <div class="col-md-4"><strong>No HP:</strong> <span id="detailHP"></span></div>
+                </div>
+                <div class="row mb-3">
+                    <div class="col-md-4"><strong>RT:</strong> <span id="detailRT"></span></div>
+                    <div class="col-md-4"><strong>RW:</strong> <span id="detailRW"></span></div>
+                    <div class="col-md-4"><strong>Alamat:</strong> <span id="detailAlamat"></span></div>
+                </div>
+                <hr>
+                <h6>Anggota Keluarga Lainnya</h6>
+                <div class="table-responsive">
+                    <table class="table table-sm table-bordered">
+                        <thead class="table-light">
+                            <tr>
+                                <th>NIK</th>
+                                <th>Nama Lengkap</th>
+                                <th>Status</th>
+                                <th>Jenis Kelamin</th>
+                                <th>Tanggal Lahir</th>
+                            </tr>
+                        </thead>
+                        <tbody id="detailFamilyBody"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Tutup</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+let editingId = null;
+
+function maskSensitive(value, visible = 4) {
+    if (!value) return '';
+    const text = String(value).trim();
+    if (text.length <= visible) return '*'.repeat(text.length);
+    return '*'.repeat(text.length - visible) + text.slice(-visible);
+}
+
+async function loadWarga(search = '') {
+    const tbody = document.getElementById('wargaList');
+    try {
+        const response = await fetch(apiUrl(`/api/warga?search=${encodeURIComponent(search)}`));
+        if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+        }
+        const warga = await response.json();
+        if (warga.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="9" class="text-center">Tidak ada data</td></tr>';
+            return;
+        }
+        tbody.innerHTML = warga.map((w, index) => `
+            <tr>
+                <td>${index + 1}</td>
+                <td>${maskSensitive(w.nik)}</td>
+                <td>${w.nama_lengkap}</td>
+                <td>${w.no_kk ? maskSensitive(w.no_kk) : '-'}</td>
+                <td>${w.status_keluarga || '-'}</td>
+                <td>${w.no_rt || '-'}</td>
+                <td>${w.no_rw || '-'}</td>
+                <td>${w.no_hp || '-'}</td>
+                <td>
+                    <button class="btn btn-sm btn-info me-1" onclick="viewDetail(${w.id})">
+                        <i class="bi bi-eye"></i>
+                    </button>
+                    <button class="btn btn-sm btn-warning me-1" onclick="editWarga(${w.id})">
+                        <i class="bi bi-pencil"></i>
+                    </button>
+                    <button class="btn btn-sm btn-danger" onclick="deleteWarga(${w.id})">
+                        <i class="bi bi-trash"></i>
+                    </button>
+                </td>
+            </tr>
+        `).join('');
+    } catch (error) {
+        console.error('Load warga failed:', error);
+        tbody.innerHTML = `<tr><td colspan="9" class="text-center text-danger">Gagal memuat data: ${error.message}</td></tr>`;
+    }
+}
+
+async function saveWarga() {
+    const trimValue = (value) => String(value || '').trim();
+    const data = {
+        nik: trimValue(document.getElementById('nik').value),
+        nama_lengkap: trimValue(document.getElementById('nama_lengkap').value),
+        no_kk: trimValue(document.getElementById('no_kk').value),
+        tempat_lahir: trimValue(document.getElementById('tempat_lahir').value),
+        tanggal_lahir: trimValue(document.getElementById('tanggal_lahir').value),
+        jenis_kelamin: trimValue(document.getElementById('jenis_kelamin').value),
+        alamat: trimValue(document.getElementById('alamat').value),
+        no_rt: trimValue(document.getElementById('no_rt').value),
+        no_rw: trimValue(document.getElementById('no_rw').value),
+        no_hp: trimValue(document.getElementById('no_hp').value),
+        status_keluarga: trimValue(document.getElementById('status_keluarga').value)
+    };
+    
+    const id = document.getElementById('wargaId').value;
+    const members = getFamilyMembersData();
+    if (members.length > 0) {
+        if (!data.no_kk) {
+            return alert('No KK wajib diisi ketika menambahkan anggota keluarga.');
+        }
+        data.members = members;
+    } else {
+        data.members = [];
+    }
+
+    console.debug('Saving warga payload', data);
+    const url = id ? apiUrl(`/api/warga/${id}`) : apiUrl('/api/warga');
+    const method = id ? 'PUT' : 'POST';
+    
+    const response = await fetch(url, {
+        method: method,
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(data)
+    });
+    
+    const result = await response.json();
+    if (result.success) {
+        bootstrap.Modal.getInstance(document.getElementById('wargaModal')).hide();
+        loadWarga(document.getElementById('searchInput').value);
+        resetForm();
+    } else {
+        alert(result.error || 'Gagal menyimpan data');
+    }
+}
+
+function editWarga(id) {
+    fetch(apiUrl(`/api/warga/${id}`))
+        .then(res => res.json())
+        .then(w => {
+            document.getElementById('wargaId').value = w.id;
+            document.getElementById('nik').value = w.nik;
+            document.getElementById('nama_lengkap').value = w.nama_lengkap;
+            document.getElementById('no_kk').value = w.no_kk || '';
+            document.getElementById('tempat_lahir').value = w.tempat_lahir || '';
+            document.getElementById('tanggal_lahir').value = w.tanggal_lahir || '';
+            document.getElementById('jenis_kelamin').value = w.jenis_kelamin || '';
+            document.getElementById('alamat').value = w.alamat || '';
+            document.getElementById('no_rt').value = w.no_rt || '';
+            document.getElementById('no_rw').value = w.no_rw || '';
+            document.getElementById('no_hp').value = w.no_hp || '';
+            document.getElementById('status_keluarga').value = w.status_keluarga || '';
+            document.getElementById('modalTitle').innerText = 'Edit Warga';
+            document.getElementById('membersContainer').innerHTML = '';
+            showExistingFamilyMembers(w.family_members || []);
+            new bootstrap.Modal(document.getElementById('wargaModal')).show();
+        });
+}
+
+function viewDetail(id) {
+    fetch(apiUrl(`/api/warga/${id}`))
+        .then(res => res.json())
+        .then(w => {
+            document.getElementById('detailNama').innerText = w.nama_lengkap;
+            document.getElementById('detailNIK').innerText = maskSensitive(w.nik);
+            document.getElementById('detailNoKK').innerText = w.no_kk ? maskSensitive(w.no_kk) : '-';
+            document.getElementById('detailStatus').innerText = w.status_keluarga || '-';
+            document.getElementById('detailRT').innerText = w.no_rt || '-';
+            document.getElementById('detailRW').innerText = w.no_rw || '-';
+            document.getElementById('detailHP').innerText = w.no_hp || '-';
+            document.getElementById('detailAlamat').innerText = w.alamat || '-';
+            document.getElementById('detailTempatLahir').innerText = w.tempat_lahir || '-';
+            document.getElementById('detailTanggalLahir').innerText = w.tanggal_lahir || '-';
+            document.getElementById('detailJenisKelamin').innerText = w.jenis_kelamin || '-';
+
+            const tbody = document.getElementById('detailFamilyBody');
+            if ((w.family_members || []).length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" class="text-center">Tidak ada anggota keluarga lainnya</td></tr>';
+            } else {
+                tbody.innerHTML = (w.family_members || []).map(member => `
+                    <tr>
+                        <td>${maskSensitive(member.nik)}</td>
+                        <td>${member.nama_lengkap}</td>
+                        <td>${member.status_keluarga || '-'}</td>
+                        <td>${member.jenis_kelamin || '-'}</td>
+                        <td>${member.tanggal_lahir || '-'}</td>
+                    </tr>
+                `).join('');
+            }
+
+            new bootstrap.Modal(document.getElementById('detailModal')).show();
+        });
+}
+
+function showExistingFamilyMembers(members) {
+    const container = document.getElementById('existingMembersContainer');
+    if (!members || members.length === 0) {
+        container.innerHTML = '';
+        document.getElementById('existingMembersSection').style.display = 'none';
+        return;
+    }
+
+    container.innerHTML = members.map(member => `
+        <div class="card card-body mb-2">
+            <div class="row">
+                <div class="col-md-4"><strong>${member.nama_lengkap}</strong></div>
+                <div class="col-md-2">${member.status_keluarga || '-'}</div>
+                <div class="col-md-2">${member.jenis_kelamin || '-'}</div>
+                <div class="col-md-2">${member.tanggal_lahir || '-'}</div>
+                <div class="col-md-2">${member.no_hp || '-'}</div>
+            </div>
+        </div>
+    `).join('');
+    document.getElementById('existingMembersSection').style.display = 'block';
+}
+
+function deleteWarga(id) {
+    if (confirm('Yakin ingin menghapus data warga ini?')) {
+        fetch(apiUrl(`/api/warga/${id}`), {method: 'DELETE'})
+            .then(res => res.json())
+            .then(() => loadWarga(document.getElementById('searchInput').value));
+    }
+}
+
+function getFamilyMembersData() {
+    const trimValue = (value) => String(value || '').trim();
+    return Array.from(document.querySelectorAll('#membersContainer .member-row')).map(row => ({
+        nik: trimValue(row.querySelector('.member-nik').value),
+        nama_lengkap: trimValue(row.querySelector('.member-nama').value),
+        status_keluarga: trimValue(row.querySelector('.member-status').value),
+        jenis_kelamin: trimValue(row.querySelector('.member-jenis').value),
+        tanggal_lahir: trimValue(row.querySelector('.member-tanggal_lahir').value),
+        no_hp: trimValue(row.querySelector('.member-no_hp').value)
+    })).filter(member => member.nik && member.nama_lengkap);
+}
+
+function addFamilyMemberRow(member = {}) {
+    const container = document.getElementById('membersContainer');
+    const card = document.createElement('div');
+    card.className = 'card card-body mb-3 member-row';
+    card.innerHTML = `
+        <div class="row g-2 align-items-end">
+            <div class="col-md-3">
+                <label class="form-label">NIK</label>
+                <input type="text" class="form-control member-nik" value="${member.nik || ''}">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Nama Lengkap</label>
+                <input type="text" class="form-control member-nama" value="${member.nama_lengkap || ''}">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">Status</label>
+                <select class="form-select member-status">
+                    <option value="">Pilih</option>
+                    <option value="Istri" ${member.status_keluarga === 'Istri' ? 'selected' : ''}>Istri</option>
+                    <option value="Anak" ${member.status_keluarga === 'Anak' ? 'selected' : ''}>Anak</option>
+                    <option value="Lainnya" ${member.status_keluarga === 'Lainnya' ? 'selected' : ''}>Lainnya</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">Jenis Kelamin</label>
+                <select class="form-select member-jenis">
+                    <option value="">Pilih</option>
+                    <option value="Laki-laki" ${member.jenis_kelamin === 'Laki-laki' ? 'selected' : ''}>Laki-laki</option>
+                    <option value="Perempuan" ${member.jenis_kelamin === 'Perempuan' ? 'selected' : ''}>Perempuan</option>
+                </select>
+            </div>
+            <div class="col-md-2 text-end">
+                <button type="button" class="btn btn-danger w-100" onclick="removeFamilyMemberRow(this)">Hapus</button>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Tanggal Lahir</label>
+                <input type="date" class="form-control member-tanggal_lahir" value="${member.tanggal_lahir || ''}">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">No HP</label>
+                <input type="text" class="form-control member-no_hp" value="${member.no_hp || ''}">
+            </div>
+        </div>
+    `;
+    container.appendChild(card);
+}
+
+function removeFamilyMemberRow(button) {
+    const card = button.closest('.member-row');
+    if (card) {
+        card.remove();
+    }
+}
+
+function resetForm() {
+    document.getElementById('wargaForm').reset();
+    document.getElementById('wargaId').value = '';
+    document.getElementById('modalTitle').innerText = 'Tambah Warga';
+    document.getElementById('membersContainer').innerHTML = '';
+    document.getElementById('existingMembersContainer').innerHTML = '';
+    document.getElementById('existingMembersSection').style.display = 'none';
+}
+
+function exportToExcel() {
+    fetch(apiUrl('/api/warga/export'))
+        .then(res => res.json())
+        .then(warga => {
+            let csv = 'NIK,Nama Lengkap,No KK,Nama Kepala Keluarga,Tempat Lahir,Tanggal Lahir,Jenis Kelamin,Alamat,RT,RW,No HP,Status Keluarga\n';
+            warga.forEach(w => {
+                csv += `${maskSensitive(w.nik)},${w.nama_lengkap},${w.no_kk ? maskSensitive(w.no_kk) : ''},${w.nama_kepala_keluarga || ''},${w.tempat_lahir || ''},${w.tanggal_lahir || ''},${w.jenis_kelamin || ''},${w.alamat || ''},${w.no_rt || ''},${w.no_rw || ''},${w.no_hp || ''},${w.status_keluarga || ''}\n`;
+            });
+            const blob = new Blob([csv], {type: 'text/csv'});
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = 'data_warga.csv';
+            link.click();
+        });
+}
+
+document.getElementById('searchInput').addEventListener('input', (e) => {
+    loadWarga(e.target.value);
+});
+
+loadWarga();
+</script>
+{% endblock %}

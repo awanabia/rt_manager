@@ -1,0 +1,265 @@
+{% extends "base.html" %}
+
+{% block title %}Iuran Bulanan - RT Manager{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2><i class="bi bi-cash-stack"></i> Iuran Bulanan</h2>
+    <button class="btn btn-info" data-bs-toggle="modal" data-bs-target="#pengaturanModal">
+        <i class="bi bi-gear"></i> Pengaturan Iuran
+    </button>
+</div>
+
+<div class="card mb-4">
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-3">
+                <label class="form-label">Tahun</label>
+                <select class="form-select" id="tahunSelect"></select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Bulan</label>
+                <select class="form-select" id="bulanSelect">
+                    <option value="">Semua Bulan</option>
+                    <option value="1">Januari</option>
+                    <option value="2">Februari</option>
+                    <option value="3">Maret</option>
+                    <option value="4">April</option>
+                    <option value="5">Mei</option>
+                    <option value="6">Juni</option>
+                    <option value="7">Juli</option>
+                    <option value="8">Agustus</option>
+                    <option value="9">September</option>
+                    <option value="10">Oktober</option>
+                    <option value="11">November</option>
+                    <option value="12">Desember</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Filter Warga</label>
+                <input type="text" class="form-control" id="filterWarga" placeholder="Cari nama...">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">&nbsp;</label>
+                <button class="btn btn-primary w-100" onclick="loadIuran()">
+                    <i class="bi bi-search"></i> Tampilkan
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover" id="iuranTable">
+                <thead class="table-light">
+                    <tr>
+                        <th>No</th>
+                        <th>Nama Warga</th>
+                        <th>RT</th>
+                        <th>Bulan</th>
+                        <th>Tahun</th>
+                        <th>Nominal</th>
+                        <th>Status</th>
+                        <th>Tanggal Bayar</th>
+                        <th>Aksi</th>
+                    </tr>
+                </thead>
+                <tbody id="iuranList">
+                    <tr><td colspan="9" class="text-center">Pilih tahun dan bulan terlebih dahulu</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Pengaturan Iuran -->
+<div class="modal fade" id="pengaturanModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Pengaturan Iuran Bulanan</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="pengaturanForm">
+                    <div class="mb-3">
+                        <label class="form-label">Nominal Iuran (Rp)</label>
+                        <input type="number" class="form-control" id="nominalIuran" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Generate Iuran Tahun</label>
+                        <select class="form-select" id="tahunGenerate"></select>
+                    </div>
+                    <div class="mb-3">
+                        <button type="button" class="btn btn-success" onclick="generateIuran()">
+                            <i class="bi bi-plus-circle"></i> Buat Iuran Tahun Ini
+                        </button>
+                        <div class="form-text mt-2">Buat iuran bulanan untuk semua kepala keluarga pada tahun yang dipilih.</div>
+                    </div>
+                    <div class="alert alert-info">
+                        <small>Perubahan nominal akan otomatis diterapkan ke iuran yang belum lunas.</small>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Tutup</button>
+                <button type="button" class="btn btn-primary" onclick="updatePengaturan()">Simpan</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+async function loadIuran() {
+    const tahun = document.getElementById('tahunSelect').value;
+    const bulan = document.getElementById('bulanSelect').value;
+    const filter = document.getElementById('filterWarga').value.toLowerCase();
+    
+    let url = apiUrl(`/api/iuran?tahun=${tahun}`);
+    if (bulan) url += `&bulan=${bulan}`;
+    
+    const response = await fetch(url);
+    let iuran = await response.json();
+
+    if (iuran.length === 0) {
+        await fetch(apiUrl('/api/pengaturan/iuran/generate'), {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({tahun: parseInt(tahun, 10)})
+        });
+        const retryResponse = await fetch(url);
+        iuran = await retryResponse.json();
+    }
+    
+    if (filter) {
+        iuran = iuran.filter(i => i.nama_lengkap.toLowerCase().includes(filter));
+    }
+    
+    const tbody = document.getElementById('iuranList');
+    if (iuran.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="9" class="text-center">Tidak ada data iuran</td></tr>';
+        return;
+    }
+    
+    const bulanNames = ['', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+    
+    tbody.innerHTML = iuran.map((i, index) => `
+        <tr>
+            <td>${index + 1}</td>
+            <td>${i.nama_lengkap}</td>
+            <td>RT ${i.no_rt || '-'}</td>
+            <td>${bulanNames[i.bulan]}</td>
+            <td>${i.tahun}</td>
+            <td>Rp ${new Intl.NumberFormat('id-ID').format(i.nominal)}</td>
+            <td>
+                <span class="badge bg-${i.status === 'lunas' ? 'success' : 'danger'}">
+                    ${i.status === 'lunas' ? 'Lunas' : 'Belum Bayar'}
+                </span>
+            </td>
+            <td>${i.tanggal_bayar || '-'}</td>
+            <td>
+                ${i.status === 'belum bayar' ? 
+                    `<button class="btn btn-sm btn-success" onclick="bayarIuran(${i.id})">
+                        <i class="bi bi-check-circle"></i> Bayar
+                    </button>` :
+                    `<button class="btn btn-sm btn-warning" onclick="batalkanPembayaran(${i.id})">
+                        <i class="bi bi-arrow-counterclockwise"></i> Batalkan
+                    </button>`
+                }
+            </td>
+        </tr>
+    `).join('');
+}
+
+async function bayarIuran(iuranId) {
+    if (confirm('Konfirmasi pembayaran iuran ini?')) {
+        const response = await fetch(apiUrl('/api/iuran/bayar'), {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({iuran_id: iuranId})
+        });
+        const result = await response.json();
+        if (result.success) {
+            loadIuran();
+        }
+    }
+}
+
+async function batalkanPembayaran(iuranId) {
+    if (confirm('Batalkan pembayaran iuran ini?')) {
+        const response = await fetch(apiUrl('/api/iuran/batalkan'), {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({iuran_id: iuranId})
+        });
+        const result = await response.json();
+        if (result.success) {
+            loadIuran();
+        }
+    }
+}
+
+function populateYearOptions() {
+    const currentYear = new Date().getFullYear();
+    const yearRange = {start: currentYear - 2, end: currentYear + 3};
+    const tahunSelect = document.getElementById('tahunSelect');
+    const tahunGenerate = document.getElementById('tahunGenerate');
+    tahunSelect.innerHTML = '';
+    tahunGenerate.innerHTML = '';
+
+    for (let i = yearRange.start; i <= yearRange.end; i++) {
+        const selected = i === currentYear ? ' selected' : '';
+        tahunSelect.innerHTML += `<option value="${i}"${selected}>${i}</option>`;
+        tahunGenerate.innerHTML += `<option value="${i}"${selected}>${i}</option>`;
+    }
+}
+
+async function loadPengaturan() {
+    const response = await fetch(apiUrl('/api/pengaturan/iuran'));
+    const data = await response.json();
+    document.getElementById('nominalIuran').value = data.nominal;
+    populateYearOptions();
+}
+
+async function generateIuran() {
+    const tahun = parseInt(document.getElementById('tahunGenerate').value, 10);
+    if (!tahun) return;
+
+    const response = await fetch(apiUrl('/api/pengaturan/iuran/generate'), {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({tahun})
+    });
+    const result = await response.json();
+    if (result.success) {
+        alert(`Iuran untuk tahun ${tahun} berhasil dibuat atau sudah tersedia.`);
+        loadIuran();
+    } else {
+        alert(result.error || 'Gagal membuat iuran');
+    }
+}
+
+async function updatePengaturan() {
+    const nominal = document.getElementById('nominalIuran').value;
+    const response = await fetch(apiUrl('/api/pengaturan/iuran'), {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({nominal: parseInt(nominal)})
+    });
+    const result = await response.json();
+    if (result.success) {
+        alert('Pengaturan berhasil disimpan');
+        bootstrap.Modal.getInstance(document.getElementById('pengaturanModal')).hide();
+        loadIuran();
+    }
+}
+
+document.getElementById('tahunSelect').addEventListener('change', loadIuran);
+document.getElementById('bulanSelect').addEventListener('change', loadIuran);
+document.getElementById('filterWarga').addEventListener('input', loadIuran);
+
+loadPengaturan();
+</script>
+{% endblock %}

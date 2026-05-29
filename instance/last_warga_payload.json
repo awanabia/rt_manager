@@ -1,0 +1,23 @@
+{
+  "nik": "261831873981731",
+  "nama_lengkap": "Abia Awan Trisetyo",
+  "no_kk": "317318371313133",
+  "tempat_lahir": "Bogor",
+  "tanggal_lahir": "1989-05-05",
+  "jenis_kelamin": "Laki-laki",
+  "alamat": "Banjaran Residence Blok A no 2",
+  "no_rt": "3",
+  "no_rw": "14",
+  "no_hp": "085722899511",
+  "status_keluarga": "Kepala Keluarga",
+  "members": [
+    {
+      "nik": "261831873981732",
+      "nama_lengkap": "Yemima Zefanya",
+      "status_keluarga": "Istri",
+      "jenis_kelamin": "Perempuan",
+      "tanggal_lahir": "1988-05-11",
+      "no_hp": "081218257176"
+    }
+  ]
+}

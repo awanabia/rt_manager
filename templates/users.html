@@ -1,0 +1,127 @@
+{% extends 'base.html' %}
+
+{% block title %}Manajemen User - RT Manager{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2>Manajemen User</h2>
+        <p class="text-muted mb-0">Buat, reset password, dan kelola akun pengguna.</p>
+    </div>
+</div>
+
+<div class="card mb-4">
+    <div class="card-body">
+        <h5 class="card-title">Tambah User Baru</h5>
+        <form id="addUserForm" class="row g-3">
+            <div class="col-md-4">
+                <label class="form-label">Username</label>
+                <input type="text" class="form-control" id="newUsername" required>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Password</label>
+                <input type="password" class="form-control" id="newPassword" required>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Role</label>
+                <select id="newRole" class="form-select">
+                    <option value="user">User</option>
+                    <option value="admin">Admin</option>
+                </select>
+            </div>
+            <div class="col-md-1 d-flex align-items-end">
+                <button type="submit" class="btn btn-primary w-100">Tambah</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        <h5 class="card-title mb-3">Daftar Pengguna</h5>
+        <div class="table-responsive">
+            <table class="table table-bordered table-hover" id="usersTable">
+                <thead>
+                    <tr>
+                        <th>Username</th>
+                        <th>Role</th>
+                        <th>Dibuat Pada</th>
+                        <th>Aksi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+    async function loadUsers() {
+        const response = await fetch(apiUrl('/api/users'));
+        const users = await response.json();
+        const tbody = document.querySelector('#usersTable tbody');
+        tbody.innerHTML = '';
+        users.forEach(user => {
+            const row = document.createElement('tr');
+            row.innerHTML = `
+                <td>${user.username}</td>
+                <td>${user.role}</td>
+                <td>${user.created_at || '-'}</td>
+                <td>
+                    <button class="btn btn-sm btn-warning me-2" onclick="resetPassword(${user.id}, '${user.username}')">Reset Password</button>
+                    <button class="btn btn-sm btn-danger" onclick="deleteUser(${user.id}, '${user.username}')">Hapus</button>
+                </td>
+            `;
+            tbody.appendChild(row);
+        });
+    }
+
+    async function addUser(event) {
+        event.preventDefault();
+        const username = document.getElementById('newUsername').value.trim();
+        const password = document.getElementById('newPassword').value.trim();
+        const role = document.getElementById('newRole').value;
+
+        const response = await fetch(apiUrl('/api/users'), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username, password, role })
+        });
+        const result = await response.json();
+        if (!response.ok) {
+            return alert(result.error || 'Gagal menambahkan user');
+        }
+        document.getElementById('addUserForm').reset();
+        loadUsers();
+    }
+
+    async function resetPassword(userId, username) {
+        const password = prompt(`Masukkan password baru untuk ${username}:`);
+        if (!password) return;
+        const response = await fetch(apiUrl(`/api/users/${userId}/reset`), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ password })
+        });
+        const result = await response.json();
+        if (!response.ok) {
+            return alert(result.error || 'Gagal mereset password');
+        }
+        alert('Password berhasil direset');
+    }
+
+    async function deleteUser(userId, username) {
+        if (!confirm(`Hapus pengguna ${username}?`)) return;
+        const response = await fetch(apiUrl(`/api/users/${userId}`), { method: 'DELETE' });
+        const result = await response.json();
+        if (!response.ok) {
+            return alert(result.error || 'Gagal menghapus user');
+        }
+        loadUsers();
+    }
+
+    document.getElementById('addUserForm').addEventListener('submit', addUser);
+    loadUsers();
+</script>
+{% endblock %}
